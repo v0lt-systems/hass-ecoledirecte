@@ -29,6 +29,10 @@ ENTITY_DESCRIPTIONS = (
 class EDEvaluationsSensor(EDGenericSensor):
     """Representation of a ED sensor."""
 
+    # Over the recorder's 16 KB attribute limit too: not recorded, the
+    # state (the evaluation count) still is.
+    _unrecorded_attributes = frozenset({"Evaluations", "level_mapping"})
+
     def __init__(
         self,
         coordinator: EDDataUpdateCoordinator,

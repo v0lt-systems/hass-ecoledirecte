@@ -24,8 +24,20 @@ ENTITY_DESCRIPTIONS = (
 )
 
 
+# Fields a grade carries in the coordinator data but not in the sensor
+# attributes. A grade's programme elements (competences) are already exposed
+# by the evaluations sensor; repeated here they doubled the attributes (29 KB
+# for 48 grades), sent to every frontend on each change.
+GRADE_FIELDS_NOT_EXPOSED = frozenset({"elements_programme"})
+
+
 class EDGradesSensor(EDGenericSensor):
     """Representation of a ED sensor."""
+
+    # The grade list outgrows the recorder's 16 KB attribute limit (HA logs
+    # "exceed maximum size ... will not be stored"): it is not recorded, the
+    # state (the grade count) still is.
+    _unrecorded_attributes = frozenset({"notes"})
 
     def __init__(
         self,
@@ -52,7 +64,13 @@ class EDGradesSensor(EDGenericSensor):
         if self._key in self.coordinator.data:
             grades = self.coordinator.data[self._key]
             for grade in grades:
-                attributes.append(grade)
+                attributes.append(
+                    {
+                        k: v
+                        for k, v in grade.items()
+                        if k not in GRADE_FIELDS_NOT_EXPOSED
+                    }
+                )
         result = super().extra_state_attributes
         result.update({"notes": attributes})
         return result

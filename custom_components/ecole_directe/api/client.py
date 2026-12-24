@@ -130,6 +130,11 @@ class EDApiClient:
         # to persist the (possibly renewed) couple.
         self.cn: str | None = None
         self.cv: str | None = None
+        # What Ecole Directe answered during this update, by pupil then by
+        # module (only its data: the answers also carry the session token),
+        # and the family's received messages. Read by coordinator/famille.py.
+        self.answers: dict[str, dict[str, Any]] = {}
+        self.received_messages: list[Any] | None = None
         self.log_folder = self.hass.config.config_dir + INTEGRATION_PATH + "logs/"
         self.test_folder = self.hass.config.config_dir + INTEGRATION_PATH + "test/"
         Path(self.log_folder).mkdir(parents=True, exist_ok=True)
@@ -154,6 +159,13 @@ class EDApiClient:
         ed_client = getattr(self, "ed_client", None)
         if ed_client is not None:
             await ed_client.close()
+
+    def _keep_answer(self, eleve: EDEleve, module: str, json_resp: Any) -> None:
+        """Remember what Ecole Directe answered for one pupil."""
+        if isinstance(json_resp, dict) and json_resp.get("data") is not None:
+            self.answers.setdefault(eleve.eleve_id, {})[module] = {
+                "data": json_resp["data"]
+            }
 
     async def save_question(self, qcm_json: Any) -> None:
         """Handle a new QCM question."""
@@ -337,6 +349,11 @@ class EDApiClient:
             LOGGER.warning("get_messages: [%s]", json_resp)
             return None
 
+        if eleve is None:
+            messages = json_resp["data"].get("messages")
+            if isinstance(messages, dict):
+                self.received_messages = messages.get("received")
+
         return json_resp["data"]["pagination"]
 
     async def get_homeworks_by_date(self, eleve: EDEleve, date: str) -> dict:
@@ -376,6 +393,7 @@ class EDApiClient:
                 self.log_folder + f"{eleve.eleve_id}_get_homeworks.json",
             )
 
+        self._keep_answer(eleve, "homework", json_resp)
         homeworks = []
         if "data" not in json_resp:
             LOGGER.warning("get_homeworks: [%s]", json_resp)
@@ -453,6 +471,7 @@ class EDApiClient:
                 self.log_folder + f"{eleve.eleve_id}_get_grades_evaluations.json",
             )
 
+        self._keep_answer(eleve, "grades", json_resp)
         if "data" not in json_resp:
             LOGGER.warning("get_grades_evaluations: [%s]", json_resp)
             return {}
@@ -540,6 +559,7 @@ class EDApiClient:
                 self.log_folder + f"{eleve.eleve_id}_get_vie_scolaire.json",
             )
 
+        self._keep_answer(eleve, "vie_scolaire", json_resp)
         if "data" not in json_resp:
             LOGGER.warning("get_vie_scolaire: [%s]", json_resp)
             return {}
@@ -609,6 +629,7 @@ class EDApiClient:
                 self.log_folder + f"{eleve.eleve_id}_get_lessons.json",
             )
 
+        self._keep_answer(eleve, "schedule", json_resp)
         response = []
         if "data" not in json_resp:
             LOGGER.warning("get_lessons: [%s]", json_resp)

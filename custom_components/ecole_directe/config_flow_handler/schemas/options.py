@@ -19,6 +19,7 @@ from homeassistant.helpers import selector
 
 from custom_components.ecole_directe.const import (
     DEFAULT_ENABLE_DEBUGGING,
+    DEFAULT_FAMILLE_URL,
     DEFAULT_LUNCH_BREAK_TIME,
     DEFAULT_REFRESH_INTERVAL,
     GRADES_TO_DISPLAY,
@@ -79,6 +80,18 @@ def get_options_schema(defaults: Mapping[str, Any] | None = None) -> vol.Schema:
                 "enable_debugging",
                 default=defaults.get("enable_debugging", DEFAULT_ENABLE_DEBUGGING),
             ): selector.BooleanSelector(),
+            vol.Optional(
+                "famille_jeton",
+                default=defaults.get("famille_jeton", ""),
+            ): selector.TextSelector(
+                selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+            ),
+            vol.Optional(
+                "famille_url",
+                default=defaults.get("famille_url", DEFAULT_FAMILLE_URL),
+            ): selector.TextSelector(
+                selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
+            ),
         }
     )
 

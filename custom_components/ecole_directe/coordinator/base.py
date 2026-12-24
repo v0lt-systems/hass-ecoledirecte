@@ -36,6 +36,7 @@ from custom_components.ecole_directe.api.client import (
 )
 from custom_components.ecole_directe.const import (
     AUGUST,
+    DEFAULT_FAMILLE_URL,
     DEFAULT_LUNCH_BREAK_TIME,
     DOMAIN,
     EVENT_TYPE,
@@ -48,6 +49,10 @@ from custom_components.ecole_directe.const import (
 )
 from custom_components.ecole_directe.coordinator.deduction import (
     deduce_hidden_grades,
+)
+from custom_components.ecole_directe.coordinator.famille import (
+    async_send_to_famille,
+    build_payload,
 )
 from custom_components.ecole_directe.helpers import get_unique_id
 
@@ -385,6 +390,22 @@ class EDDataUpdateCoordinator(TimestampDataUpdateCoordinator):
                 LOGGER.warning(
                     "Error while migrating legacy QCM file '%s': %s", file_path_str, err
                 )
+
+    def _send_to_famille(self, client: EDApiClient) -> None:
+        """Send this reading to Famille, when the account is linked to it."""
+        token = str(self.config_entry.options.get("famille_jeton") or "").strip()
+        if not token or not client.eleves:
+            return
+        self.config_entry.async_create_background_task(
+            self.hass,
+            async_send_to_famille(
+                self.hass,
+                self.config_entry.options.get("famille_url") or DEFAULT_FAMILLE_URL,
+                token,
+                build_payload(client.eleves, client.answers, client.received_messages),
+            ),
+            "ecole_directe send to famille",
+        )
 
     async def _async_login(self, client: EDApiClient) -> None:
         """
@@ -925,6 +946,7 @@ class EDDataUpdateCoordinator(TimestampDataUpdateCoordinator):
                 translation_key="update_failed",
             ) from exception
 
+        self._send_to_famille(client)
         return self.data
 
     def compare_data(

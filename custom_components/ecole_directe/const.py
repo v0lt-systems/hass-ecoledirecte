@@ -50,3 +50,6 @@ JSMODULES: Final[list[dict[str, str]]] = [
         "version": INTEGRATION_VERSION,
     },
 ]
+
+# Where a linked account's readings are sent (option famille_jeton)
+DEFAULT_FAMILLE_URL = "https://w0pr.ai/ingest/ecole-directe"

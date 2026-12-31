@@ -42,6 +42,17 @@ if TYPE_CHECKING:
 
 # as per recommendation from @freylis, compile once only
 CLEANR = re.compile("<.*?>")
+# tags that end a line: they become a newline before the others are removed
+LINE_ENDS = re.compile(r"<br\s*/?>|</(?:p|div|li|tr|h[1-6])\s*>", re.IGNORECASE)
+EXTRA_NEWLINES = re.compile(r"\s*\n\s*")
+
+
+def html_to_text(contenu: str) -> str:
+    """Remove the HTML tags and keep the line breaks."""
+    # a newline in the HTML source is only a space
+    contenu = re.sub(r"\s*[\r\n]+\s*", " ", contenu)
+    contenu = re.sub(CLEANR, "", re.sub(LINE_ENDS, "\n", contenu))
+    return re.sub(EXTRA_NEWLINES, "\n", contenu).strip()
 
 
 class EDApiClientError(Exception):
@@ -428,7 +439,7 @@ class EDApiClient:
         else:
             contenu = ""
         if clean_content:
-            contenu = re.sub(CLEANR, "", contenu)
+            contenu = html_to_text(contenu)
         return {
             "devoir_id": data.get("id"),
             "date": datetime.strptime(pour_le, "%Y-%m-%d"),
